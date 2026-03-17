@@ -1081,7 +1081,9 @@ def validate_gcs_uri_and_image(
         return False, f"An unexpected error occurred during GCS validation: {e}"
 
 
-def tensor_to_pil_to_bytes(image: torch.tensor, format="PNG") -> bytes:
+def tensor_to_pil_to_bytes(
+    image: torch.tensor, format: str = "PNG", quality: Optional[int] = None
+) -> bytes:
     """Converts a PyTorch tensor or PIL Image into PNG-encoded bytes.
 
     This function processes an input image, which can be either a PyTorch tensor
@@ -1104,12 +1106,22 @@ def tensor_to_pil_to_bytes(image: torch.tensor, format="PNG") -> bytes:
     else:
         pil_image = image
 
+    format = format.upper()
+    save_kwargs = {}
+    if format == "JPEG":
+        if pil_image.mode not in ("RGB", "L"):
+            pil_image = pil_image.convert("RGB")
+        if quality is not None:
+            save_kwargs["quality"] = quality
+
     buffered = io.BytesIO()
-    pil_image.save(buffered, format=format)
+    pil_image.save(buffered, format=format, **save_kwargs)
     return buffered.getvalue()
 
 
-def tensor_to_pil_to_base64(image: torch.tensor, format="PNG") -> bytes:
+def tensor_to_pil_to_base64(
+    image: torch.tensor, format: str = "PNG", quality: Optional[int] = None
+) -> bytes:
     """Converts a PyTorch tensor or PIL Image into PNG-encoded bytes.
 
     This function processes an input image, which can be either a PyTorch tensor
@@ -1127,6 +1139,6 @@ def tensor_to_pil_to_base64(image: torch.tensor, format="PNG") -> bytes:
     """
 
     pil_image: PIL_Image.Image
-    image_input_bytes = tensor_to_pil_to_bytes(image, format)
+    image_input_bytes = tensor_to_pil_to_bytes(image, format, quality=quality)
     image_base64 = base64.b64encode(image_input_bytes).decode("utf-8")
     return image_base64

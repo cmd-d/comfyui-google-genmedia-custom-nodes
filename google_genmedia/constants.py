@@ -56,6 +56,7 @@ IMAGE_MIME_TYPES = ["image/png", "image/jpeg"]
 IMAGEN3_MODEL_ID = "imagen-3.0-generate-002"
 IMAGEN3_USER_AGENT = "cloud-solutions/comfyui-imagen3-custom-node-v1"
 IMAGEN4_USER_AGENT = "cloud-solutions/comfyui-imagen4-custom-node-v1"
+IMAGEN4_UPSCALE_MODEL_ID = "imagen-4.0-upscale-preview"
 LYRIA2_USER_AGENT = "cloud-solutions/comfyui-lyria2-custom-node-v1"
 LYRIA2_MAX_SAMPLES = 4
 LYRIA2_MODEL = "lyria-002"
@@ -94,6 +95,12 @@ class Imagen4Model(str, Enum):
     IMAGEN_4_PREVIEW = "imagen-4.0-generate-preview-06-06"
     IMAGEN_4_FAST_PREVIEW = "imagen-4.0-fast-generate-preview-06-06"
     IMAGEN_4_ULTRA_PREVIEW = "imagen-4.0-ultra-generate-preview-06-06"
+
+
+class Imagen4UpscaleFactor(str, Enum):
+    X2 = "x2"
+    X3 = "x3"
+    X4 = "x4"
 
 
 class ThresholdOptions(Enum):

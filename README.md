@@ -262,6 +262,36 @@ This node provides an interface to the Imagen4 for high-quality text-to-image ge
 #### Sample
 ![Sample workflow using Imagen4 node](/workflow-snapshots/imagen4-t2i.png)
 
+### Imagen 4 Upscale Custom Node
+
+Category: `Google AI/Imagen4`
+
+This node calls the `imagen-4.0-upscale-preview` model to upscale an existing ComfyUI image tensor.
+
+#### Required Inputs
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| **image** | `IMAGE` | _N/A_ | Input image tensor to upscale. |
+| **upscale_factor** | `Dropdown` | `x2` | Upscale multiplier. **Options:** `x2`, `x3`, `x4`. |
+
+#### Optional Inputs
+
+| Parameter | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| **prompt** | `STRING` | `"Upscale the image while preserving details."` | Prompt sent with the upscale request. |
+| **image_format** | `Dropdown` | `PNG` | Format used to upload the input tensor to Vertex AI. **Options:** `PNG`, `JPEG`. |
+| **output_image_type** | `Dropdown` | `PNG` | Requested format for the upscaled result. **Options:** `PNG`, `JPEG`. |
+| **compression_quality** | `INT` | `75` | JPEG compression quality. Used when upload or output format is `JPEG`. **Min:** 0, **Max:** 100. |
+| **gcp_project_id** | `STRING` | `""` | Manually specify GCP Project ID. |
+| **gcp_region** | `STRING` | `""` | Manually specify GCP Region. |
+
+#### Outputs
+
+| Name | Type | Description |
+| :--- | :--- | :--- |
+| **Upscaled Image** | `IMAGE` | A batch of upscaled images (torch tensors) ready for use in ComfyUI. |
+
 ### Veo2 Custom Nodes
 
 #### 1. Veo2 Text To Video

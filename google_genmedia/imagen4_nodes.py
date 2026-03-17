@@ -20,7 +20,7 @@ import numpy as np
 import torch
 from google.genai import types
 
-from .constants import MAX_SEED, Imagen4Model
+from .constants import MAX_SEED, Imagen4Model, Imagen4UpscaleFactor
 from .custom_exceptions import APIExecutionError, APIInputError, ConfigurationError
 from .imagen4_api import Imagen4API
 
@@ -204,6 +204,157 @@ class Imagen4TextToImageNode:
         return (batched_images_tensor,)
 
 
-NODE_CLASS_MAPPINGS = {"Imagen4TextToImageNode": Imagen4TextToImageNode}
+class Imagen4UpscaleNode:
+    """
+    A ComfyUI node for upscaling images with the Imagen 4 upscale preview model.
+    """
 
-NODE_DISPLAY_NAME_MAPPINGS = {"Imagen4TextToImageNode": "Imagen4 Text To Image"}
+    def __init__(self) -> None:
+        pass
+
+    @classmethod
+    def INPUT_TYPES(cls) -> Dict[str, Dict[str, Any]]:
+        """
+        Defines the input types and widgets for the ComfyUI node.
+
+        Returns:
+            A dictionary specifying the required and optional input parameters.
+        """
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "upscale_factor": (
+                    [factor.value for factor in Imagen4UpscaleFactor],
+                    {"default": Imagen4UpscaleFactor.X2.value},
+                ),
+            },
+            "optional": {
+                "prompt": (
+                    "STRING",
+                    {
+                        "multiline": True,
+                        "default": "Upscale the image while preserving details.",
+                    },
+                ),
+                "image_format": (
+                    ["PNG", "JPEG"],
+                    {
+                        "default": "PNG",
+                        "tooltip": "Encoding used to upload the input tensor to Vertex AI.",
+                    },
+                ),
+                "output_image_type": (["PNG", "JPEG"], {"default": "PNG"}),
+                "compression_quality": (
+                    "INT",
+                    {
+                        "default": 75,
+                        "min": 0,
+                        "max": 100,
+                        "tooltip": "Used when the upload or output format is JPEG.",
+                    },
+                ),
+                "gcp_project_id": (
+                    "STRING",
+                    {
+                        "default": "",
+                        "tooltip": "GCP project id where Vertex AI API will query Imagen",
+                    },
+                ),
+                "gcp_region": (
+                    "STRING",
+                    {
+                        "default": "",
+                        "tooltip": "GCP region for Vertex AI API",
+                    },
+                ),
+            },
+        }
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("Upscaled Image",)
+
+    FUNCTION = "upscale_and_return_image"
+    CATEGORY = "Google AI/Imagen4"
+
+    def upscale_and_return_image(
+        self,
+        image: torch.Tensor,
+        upscale_factor: str,
+        prompt: str = "Upscale the image while preserving details.",
+        image_format: str = "PNG",
+        output_image_type: str = "PNG",
+        compression_quality: int = 75,
+        gcp_project_id: Optional[str] = None,
+        gcp_region: Optional[str] = None,
+    ) -> Tuple[torch.Tensor,]:
+        """
+        Upscales one or more input images using Imagen 4 upscale and returns them as
+        a batched tensor suitable for ComfyUI.
+        """
+        try:
+            imagen_api = Imagen4API(project_id=gcp_project_id, region=gcp_region)
+        except ConfigurationError as e:
+            raise RuntimeError(f"Imagen API Configuration Error: {e}") from e
+
+        if image is None or image.numel() == 0:
+            raise RuntimeError("Imagen4 upscale requires a valid, non-empty image.")
+
+        if image.ndim == 3:
+            image = image.unsqueeze(0)
+        elif image.ndim != 4:
+            raise RuntimeError(
+                "Imagen4 upscale expects an IMAGE tensor with shape (B, H, W, C)."
+            )
+
+        output_tensors: List[torch.Tensor] = []
+        for index in range(image.shape[0]):
+            single_image = image[index : index + 1]
+            try:
+                pil_images = imagen_api.upscale_image(
+                    image=single_image,
+                    prompt=prompt,
+                    upscale_factor=upscale_factor,
+                    image_format=image_format,
+                    output_image_type=output_image_type,
+                    compression_quality=compression_quality,
+                )
+            except APIInputError as e:
+                raise RuntimeError(
+                    f"Imagen API Input Error while upscaling image {index + 1}: {e}"
+                ) from e
+            except APIExecutionError as e:
+                raise RuntimeError(
+                    f"Imagen API Execution Error while upscaling image {index + 1}: {e}"
+                ) from e
+            except Exception as e:
+                raise RuntimeError(
+                    f"An unexpected error occurred during upscale of image {index + 1}: {e}"
+                ) from e
+
+            if not pil_images:
+                raise RuntimeError(
+                    f"Imagen4 upscale returned no valid image for input image {index + 1}."
+                )
+
+            for img in pil_images:
+                img = img.convert("RGB")
+                img_np = np.array(img).astype(np.float32) / 255.0
+                img_tensor = torch.from_numpy(img_np)[None,]
+                output_tensors.append(img_tensor)
+
+        if not output_tensors:
+            raise RuntimeError("Imagen4 upscale failed to produce any output images.")
+
+        batched_images_tensor = torch.cat(output_tensors, dim=0)
+        return (batched_images_tensor,)
+
+
+NODE_CLASS_MAPPINGS = {
+    "Imagen4TextToImageNode": Imagen4TextToImageNode,
+    "Imagen4UpscaleNode": Imagen4UpscaleNode,
+}
+
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "Imagen4TextToImageNode": "Imagen4 Text To Image",
+    "Imagen4UpscaleNode": "Imagen4 Upscale",
+}
